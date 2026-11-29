@@ -751,23 +751,27 @@
 
   .chart-header {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     margin-bottom: 6px;
-    flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
   }
 
   .chart-title-group {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
+    justify-content: space-between;
     gap: 8px;
-    flex-wrap: wrap;
+    width: 100%;
+    flex-wrap: nowrap;
   }
 
   .chart-title {
-    font-size: 0.86rem;
+    font-size: 0.84rem;
     font-weight: 800;
+    line-height: 1.25;
+    flex: 1;
+    min-width: 0;
   }
 
   .chart-step-tabs {
@@ -778,6 +782,8 @@
     border-radius: 7px;
     padding: 2px;
     gap: 2px;
+    flex-shrink: 0;
+    margin-left: auto;
   }
 
   .chart-step-tabs.visible {
@@ -795,6 +801,8 @@
     cursor: pointer;
     transition: all 0.14s ease;
     white-space: nowrap;
+    min-width: 62px;
+    text-align: center;
   }
 
   .chart-step-tab:hover {
@@ -850,7 +858,23 @@
 
   @media (min-width: 981px) {
     .matrix-wrapper {
-      max-height: calc(100vh - 185px);
+      max-height: calc(100vh - 202px);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .chart-title {
+      font-size: 0.77rem;
+      line-height: 1.25;
+      min-height: 2.5em;
+    }
+    .chart-step-tab {
+      padding: 4px 7px;
+      font-size: 0.67rem;
+      min-width: 56px;
+    }
+    .legend {
+      min-height: 1.4em;
     }
   }
 
