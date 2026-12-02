@@ -6789,10 +6789,15 @@
 
   function removeClearedMistakesAndExit() {
     if (mistakesDrillClearedKeys.size > 0 && Array.isArray(stats.mistakes)) {
+      const beforeCount = stats.mistakes.length;
       stats.mistakes = stats.mistakes.filter(m => {
         const k = getMistakeUniqueKey(m);
         return !k || !mistakesDrillClearedKeys.has(k);
       });
+      const removedCount = beforeCount - stats.mistakes.length;
+      if (removedCount > 0) {
+        stats.total = Math.max(stats.correct, stats.total - removedCount);
+      }
       saveStats();
     }
     exitMistakesDrill(true);
