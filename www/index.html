@@ -509,6 +509,90 @@
     border: 1px solid rgba(56, 189, 248, 0.6);
   }
 
+  .step-pill.step-mistake {
+    background: rgba(239, 68, 68, 0.22);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.6);
+  }
+
+  /* MISTAKES DRILL ACTIVE BAR */
+  .mistakes-drill-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(127, 29, 29, 0.35);
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    border-radius: 9px;
+    padding: 6px 10px;
+    flex-wrap: wrap;
+  }
+
+  .mistakes-drill-bar.active {
+    display: flex;
+  }
+
+  .mistakes-drill-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #fecaca;
+    flex-wrap: wrap;
+  }
+
+  .mistakes-drill-progress {
+    color: #fde68a;
+    font-weight: 800;
+  }
+
+  .mistakes-drill-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .exit-drill-btn {
+    background: rgba(15, 23, 42, 0.85);
+    color: #f8fafc;
+    border: 1px solid #64748b;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+
+  .exit-drill-btn:hover {
+    background: #1e293b;
+    border-color: #94a3b8;
+  }
+
+  .clear-fixed-btn {
+    background: rgba(34, 197, 94, 0.2);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.5);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+    display: none;
+  }
+
+  .clear-fixed-btn.visible {
+    display: inline-block;
+  }
+
+  .clear-fixed-btn:hover {
+    background: rgba(34, 197, 94, 0.32);
+  }
+
   .hero-area {
     display: flex;
     flex-direction: column;
@@ -1074,6 +1158,36 @@
     background: #1e293b;
   }
 
+  .mistakes-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .drill-mistakes-btn {
+    background: var(--accent-gold);
+    color: #0f172a;
+    border: none;
+    padding: 5px 11px;
+    border-radius: 7px;
+    font-size: 0.74rem;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+
+  .drill-mistakes-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .drill-mistakes-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
   .mistakes-depth-bar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -1092,6 +1206,19 @@
     flex-direction: column;
     align-items: center;
     gap: 2px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .depth-stat-card:hover {
+    border-color: #64748b;
+    background: #111a2e;
+  }
+
+  .depth-stat-card.active {
+    border-color: var(--accent-blue);
+    background: rgba(56, 189, 248, 0.14);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
   }
 
   .depth-stat-label {
@@ -1279,6 +1406,17 @@
         </div>
       </div>
 
+      <div id="mistakesDrillBar" class="mistakes-drill-bar">
+        <div class="mistakes-drill-info">
+          <span>🎯 Mistakes Drill</span>
+          <span id="mistakesDrillProgress" class="mistakes-drill-progress">Fixed: 0/0</span>
+        </div>
+        <div class="mistakes-drill-actions">
+          <button type="button" id="clearFixedBtn" class="clear-fixed-btn" onclick="removeClearedMistakesAndExit()">Remove Fixed</button>
+          <button type="button" class="exit-drill-btn" onclick="exitMistakesDrill()">Exit Drill</button>
+        </div>
+      </div>
+
       <div class="poker-felt">
         <div class="action-history-banner" id="feltBanner">
           Action on Hero (UTG 15bb) — First to Act
@@ -1350,7 +1488,10 @@
           <span>✗ Mistakes Log</span>
           <span id="mistakesCountBadge" class="mistakes-count-badge">0</span>
         </div>
-        <button type="button" class="mistakes-close-btn" onclick="closeMistakesModal()">✕</button>
+        <div class="mistakes-header-actions">
+          <button type="button" id="drillMistakesBtn" class="drill-mistakes-btn" onclick="startMistakesDrill()">▶ Drill Mistakes</button>
+          <button type="button" class="mistakes-close-btn" onclick="closeMistakesModal()">✕</button>
+        </div>
       </div>
       <div id="mistakesDepthBar" class="mistakes-depth-bar"></div>
       <div id="mistakesModalBody" class="mistakes-modal-body"></div>
@@ -5647,6 +5788,16 @@
   let completedSteps = []; // [{ scenario, actionCode, actionLabel, chosenFreq, isCorrect, breakdownStr }, ...]
   let activeChartStepView = 1;
 
+  // Mistakes Drill state
+  const MISTAKE_DRILL_TARGET = 3;
+  let mistakesDrillActive = false;
+  let mistakesDrillQueue = [];
+  let mistakesDrillTotal = 0;
+  let mistakesDrillFixed = 0;
+  let mistakesDrillCurrent = null;
+  let mistakesDrillClearedKeys = new Set();
+  let mistakesModalFilterDepth = null; // null = all, or '15'|'25'|'40'|'60'
+
   // Hold-to-Peek state
   let isHoldingPeek = false;
   let maskWasCoveredBeforeHold = true;
@@ -5666,6 +5817,7 @@
   }
 
   function toggleTwoStepMode() {
+    if (mistakesDrillActive) exitMistakesDrill(false);
     twoStepMode = !twoStepMode;
     try {
       localStorage.setItem('nlh_gto_two_step_mode', twoStepMode ? '1' : '0');
@@ -5916,6 +6068,7 @@
 
   function selectPos(posKey, event) {
     if (event) event.stopPropagation();
+    if (mistakesDrillActive) exitMistakesDrill(false);
     currentPosKey = posKey;
     const spots = getSpotsForCurrentSelection(currentStackKey, currentPosKey);
     selectedSpotId = spots[0].id;
@@ -5925,6 +6078,7 @@
 
   function selectStack(stackKey, event) {
     if (event) event.stopPropagation();
+    if (mistakesDrillActive) exitMistakesDrill(false);
     currentStackKey = stackKey;
     selectedSpotId = mapSpotBetweenStacks(selectedSpotId, currentStackKey, currentPosKey);
     closeAllDropdowns();
@@ -5933,6 +6087,7 @@
 
   function selectSpot(spotId, event) {
     if (event) event.stopPropagation();
+    if (mistakesDrillActive) exitMistakesDrill(false);
     selectedSpotId = spotId;
     closeAllDropdowns();
     dealNextHand();
@@ -6062,7 +6217,10 @@
     const bannerEl = document.getElementById('feltBanner');
     bannerEl.classList.remove('step2-active', 'step-pulse');
 
-    if (twoStepMode && (STEP_CHAINS[scenario.id] || currentStepNum === 2)) {
+    if (mistakesDrillActive) {
+      const doneCnt = mistakesDrillCurrent ? (mistakesDrillCurrent.correctCount || 0) : 0;
+      bannerEl.innerHTML = `<span class="step-pill step-mistake">MISTAKE ${doneCnt}/${MISTAKE_DRILL_TARGET}</span><span>${scenario.banner}</span>`;
+    } else if (twoStepMode && (STEP_CHAINS[scenario.id] || currentStepNum === 2)) {
       const pillCls = currentStepNum === 2 ? 'step-2' : 'step-1';
       const pillText = currentStepNum === 2 ? 'STEP 2/2' : 'STEP 1/2';
       bannerEl.innerHTML = `<span class="step-pill ${pillCls}">${pillText}</span><span>${scenario.banner}</span>`;
@@ -6169,14 +6327,25 @@
     maskWasCoveredBeforeHold = true;
     hideChartStepTabs();
 
-    activeScenario = resolveScenarioFromSpot(selectedSpotId);
+    if (mistakesDrillActive) {
+      if (mistakesDrillQueue.length === 0) {
+        showMistakesDrillComplete();
+        return;
+      }
+      mistakesDrillCurrent = mistakesDrillQueue[0];
+      activeScenario = mistakesDrillCurrent.scenario;
+      currentHand = mistakesDrillCurrent.hand;
+      updateMistakesDrillBar();
+    } else {
+      mistakesDrillCurrent = null;
+      activeScenario = resolveScenarioFromSpot(selectedSpotId);
+      currentHand = pickHandNotation(activeScenario);
+    }
 
     buildScenarioUI(activeScenario);
     document.getElementById('matrixMask').classList.remove('hidden');
 
-    const notation = pickHandNotation(activeScenario);
-    currentHand = notation;
-
+    const notation = currentHand;
     const r1 = notation[0];
     const r2 = notation[1];
     const idx1 = Math.floor(Math.random() * 4);
@@ -6192,7 +6361,10 @@
     fbBox.className = 'feedback-box';
     document.getElementById('feedbackTitle').textContent = '';
     document.getElementById('feedbackDesc').textContent = '';
-    document.getElementById('nextBtn').style.display = 'none';
+    const nextBtn = document.getElementById('nextBtn');
+    nextBtn.textContent = 'NEXT →';
+    nextBtn.onclick = dealNextHand;
+    nextBtn.style.display = 'none';
   }
 
   function formatBreakdownText(dist, scenario = activeScenario) {
@@ -6274,6 +6446,69 @@
       breakdownStr
     };
 
+    // MISTAKES DRILL MODE EVALUATION
+    if (mistakesDrillActive && mistakesDrillCurrent) {
+      answered = true;
+      maskWasCoveredBeforeHold = false;
+      completedSteps = [currentRecord];
+
+      try {
+        if (navigator.vibrate) {
+          navigator.vibrate(isCorrect ? 25 : [50, 40, 50]);
+        }
+      } catch (e) {}
+
+      const fbBox = document.getElementById('feedbackBox');
+      const fbIcon = document.getElementById('feedbackIcon');
+      const fbTitle = document.getElementById('feedbackTitle');
+      const fbDesc = document.getElementById('feedbackDesc');
+      const nextBtn = document.getElementById('nextBtn');
+
+      if (isCorrect) {
+        const curItem = mistakesDrillQueue.shift();
+        curItem.correctCount = (curItem.correctCount || 0) + 1;
+        fbBox.className = 'feedback-box correct';
+        fbIcon.className = 'feedback-icon icon-correct';
+        fbIcon.textContent = '✓';
+
+        if (curItem.correctCount >= MISTAKE_DRILL_TARGET) {
+          mistakesDrillFixed++;
+          mistakesDrillClearedKeys.add(curItem.key);
+          fbTitle.textContent = mistakesDrillQueue.length === 0
+            ? `ALL FIXED! (${mistakesDrillFixed}/${mistakesDrillTotal}) — ${currentHand}`
+            : `FIXED (${MISTAKE_DRILL_TARGET}/${MISTAKE_DRILL_TARGET})! (${mistakesDrillFixed}/${mistakesDrillTotal}) — ${currentHand}`;
+        } else {
+          mistakesDrillQueue.push(curItem);
+          fbTitle.textContent = `CORRECT! (${curItem.correctCount}/${MISTAKE_DRILL_TARGET}) — ${currentHand}`;
+        }
+      } else {
+        // Reset streak to 0 and re-queue failed mistake at the end
+        const failedItem = mistakesDrillQueue.shift();
+        const hadProgress = (failedItem.correctCount || 0) > 0;
+        failedItem.correctCount = 0;
+        mistakesDrillQueue.push(failedItem);
+        fbBox.className = 'feedback-box wrong';
+        fbIcon.className = 'feedback-icon icon-wrong';
+        fbIcon.textContent = '✗';
+        fbTitle.textContent = hadProgress
+          ? `WRONG! Streak reset to 0/${MISTAKE_DRILL_TARGET} (${currentHand})`
+          : `STILL WRONG! (0/${MISTAKE_DRILL_TARGET}) Re-queued (${currentHand})`;
+      }
+
+      fbDesc.textContent = `${currentHand}: [ ${breakdownStr} ]`;
+      updateMistakesDrillBar();
+
+      nextBtn.textContent = mistakesDrillQueue.length === 0 ? 'FINISH ✓' : 'NEXT →';
+      nextBtn.onclick = dealNextHand;
+      nextBtn.style.display = 'block';
+
+      document.getElementById('matrixMask').classList.add('hidden');
+      hideChartStepTabs();
+      renderChartPanel(activeScenario, currentHand);
+      document.querySelectorAll('.act-btn').forEach(b => b.disabled = true);
+      return;
+    }
+
     // STEP 1 -> Check if we should transition to STEP 2 (only if Step 1 is correct!)
     if (twoStepMode && currentStepNum === 1 && isCorrect) {
       const nextScenario = findNextStepScenario(activeScenario, actionCode, currentHand);
@@ -6322,6 +6557,7 @@
         : failedStep.scenario.spot;
 
       stats.mistakes.unshift({
+        scenarioId: failedStep.scenario.id,
         hand: currentHand,
         pos: failedStep.scenario.pos,
         stack: failedStep.scenario.stack,
@@ -6446,9 +6682,133 @@
   }
 
   function resetStats() {
+    if (mistakesDrillActive) exitMistakesDrill(false);
+    mistakesModalFilterDepth = null;
     stats = { correct: 0, total: 0, streak: 0, mistakes: [] };
     saveStats();
     renderMistakesModal();
+  }
+
+  function resolveMistakeScenario(m) {
+    if (!m) return null;
+    if (m.scenarioId && SCENARIOS[m.scenarioId]) return SCENARIOS[m.scenarioId];
+    if (m.title) {
+      const byTitle = Object.values(SCENARIOS).find(s => s.title === m.title);
+      if (byTitle) return byTitle;
+    }
+    return Object.values(SCENARIOS).find(
+      s => s.pos === m.pos && String(s.stack) === String(m.stack) && s.spot === m.spot
+    ) || null;
+  }
+
+  function getMistakeUniqueKey(m) {
+    const sc = resolveMistakeScenario(m);
+    if (!sc || !m.hand) return null;
+    return `${sc.id}|${m.hand}`;
+  }
+
+  function buildMistakesDrillItems(filterDepth) {
+    const list = Array.isArray(stats.mistakes) ? stats.mistakes : [];
+    const filtered = filterDepth ? list.filter(m => String(m.stack) === String(filterDepth)) : list;
+    const seen = new Set();
+    const items = [];
+    for (const m of filtered) {
+      const sc = resolveMistakeScenario(m);
+      if (!sc || !m.hand) continue;
+      if (getHandBreakdown(sc, m.hand) === null) continue;
+      const key = `${sc.id}|${m.hand}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push({ key, scenario: sc, hand: m.hand, origMistake: m, correctCount: 0 });
+    }
+    return items;
+  }
+
+  function toggleMistakesDepthFilter(depth) {
+    mistakesModalFilterDepth = (mistakesModalFilterDepth === depth) ? null : depth;
+    renderMistakesModal();
+  }
+
+  function startMistakesDrill() {
+    const items = buildMistakesDrillItems(mistakesModalFilterDepth);
+    if (items.length === 0) return;
+
+    // Shuffle items (Fisher-Yates)
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+
+    mistakesDrillActive = true;
+    mistakesDrillQueue = items;
+    mistakesDrillTotal = items.length;
+    mistakesDrillFixed = 0;
+    mistakesDrillCurrent = null;
+    mistakesDrillClearedKeys = new Set();
+
+    closeMistakesModal();
+    updateMistakesDrillBar();
+    dealNextHand();
+  }
+
+  function updateMistakesDrillBar() {
+    const bar = document.getElementById('mistakesDrillBar');
+    const prog = document.getElementById('mistakesDrillProgress');
+    const clearBtn = document.getElementById('clearFixedBtn');
+    if (!bar || !prog || !clearBtn) return;
+
+    bar.classList.toggle('active', mistakesDrillActive);
+    if (!mistakesDrillActive) return;
+
+    const remaining = mistakesDrillQueue.length;
+    prog.textContent = `Fixed: ${mistakesDrillFixed}/${mistakesDrillTotal} • Left: ${remaining}`;
+    clearBtn.classList.toggle('visible', mistakesDrillClearedKeys.size > 0);
+    clearBtn.textContent = `Remove Fixed (${mistakesDrillClearedKeys.size})`;
+  }
+
+  function showMistakesDrillComplete() {
+    answered = true;
+    const fbBox = document.getElementById('feedbackBox');
+    const fbIcon = document.getElementById('feedbackIcon');
+    const fbTitle = document.getElementById('feedbackTitle');
+    const fbDesc = document.getElementById('feedbackDesc');
+    const nextBtn = document.getElementById('nextBtn');
+
+    fbBox.className = 'feedback-box correct';
+    fbIcon.className = 'feedback-icon icon-correct';
+    fbIcon.textContent = '★';
+    fbTitle.textContent = `DRILL COMPLETE! (${mistakesDrillFixed}/${mistakesDrillTotal} Fixed)`;
+    fbDesc.textContent = 'Click "Remove Fixed" above to clear them from Mistakes Log, or exit back to normal training.';
+    nextBtn.textContent = 'EXIT DRILL';
+    nextBtn.onclick = () => exitMistakesDrill(true);
+    nextBtn.style.display = 'block';
+
+    document.querySelectorAll('.act-btn').forEach(b => b.disabled = true);
+    updateMistakesDrillBar();
+  }
+
+  function removeClearedMistakesAndExit() {
+    if (mistakesDrillClearedKeys.size > 0 && Array.isArray(stats.mistakes)) {
+      stats.mistakes = stats.mistakes.filter(m => {
+        const k = getMistakeUniqueKey(m);
+        return !k || !mistakesDrillClearedKeys.has(k);
+      });
+      saveStats();
+    }
+    exitMistakesDrill(true);
+  }
+
+  function exitMistakesDrill(shouldDeal = true) {
+    mistakesDrillActive = false;
+    mistakesDrillQueue = [];
+    mistakesDrillTotal = 0;
+    mistakesDrillFixed = 0;
+    mistakesDrillCurrent = null;
+    mistakesDrillClearedKeys = new Set();
+    updateMistakesDrillBar();
+    if (shouldDeal) {
+      dealNextHand();
+    }
   }
 
   function openMistakesModal() {
@@ -6471,6 +6831,7 @@
     const badge = document.getElementById('mistakesCountBadge');
     const depthBar = document.getElementById('mistakesDepthBar');
     const body = document.getElementById('mistakesModalBody');
+    const drillBtn = document.getElementById('drillMistakesBtn');
     if (!badge || !body || !depthBar) return;
 
     const totalMistakes = list.length;
@@ -6480,8 +6841,9 @@
     depthBar.innerHTML = depths.map(d => {
       const count = list.filter(m => String(m.stack) === d).length;
       const pct = totalMistakes > 0 ? Math.round((count / totalMistakes) * 100) : 0;
+      const isActive = mistakesModalFilterDepth === d;
       return `
-        <div class="depth-stat-card">
+        <div class="depth-stat-card ${isActive ? 'active' : ''}" onclick="toggleMistakesDepthFilter('${d}')" title="Click to filter ${d} BB mistakes">
           <span class="depth-stat-label">${d} BB Mistakes</span>
           <span class="depth-stat-val">${pct}%</span>
           <span class="depth-stat-count">${count} / ${totalMistakes}</span>
@@ -6489,12 +6851,30 @@
       `;
     }).join('');
 
+    const filteredList = mistakesModalFilterDepth
+      ? list.filter(m => String(m.stack) === String(mistakesModalFilterDepth))
+      : list;
+    const drillItems = buildMistakesDrillItems(mistakesModalFilterDepth);
+
+    if (drillBtn) {
+      drillBtn.disabled = drillItems.length === 0;
+      const scopeLabel = mistakesModalFilterDepth ? `${mistakesModalFilterDepth} BB` : 'Mistakes';
+      drillBtn.textContent = drillItems.length > 0
+        ? `▶ Drill ${scopeLabel} (${drillItems.length})`
+        : '▶ Drill Mistakes';
+    }
+
     if (totalMistakes === 0) {
       body.innerHTML = '<div class="mistakes-empty">No mistakes recorded yet.</div>';
       return;
     }
 
-    body.innerHTML = list.map(m => `
+    if (filteredList.length === 0) {
+      body.innerHTML = `<div class="mistakes-empty">No mistakes recorded for ${mistakesModalFilterDepth} BB. Tap the card again to show all.</div>`;
+      return;
+    }
+
+    body.innerHTML = filteredList.map(m => `
       <div class="mistake-item">
         <div class="mistake-top-row">
           <div class="mistake-hand-wrap">
@@ -6554,7 +6934,12 @@
     } else {
       if (key === ' ' || key === 'enter') {
         e.preventDefault();
-        dealNextHand();
+        const nextBtn = document.getElementById('nextBtn');
+        if (nextBtn && nextBtn.style.display !== 'none') {
+          nextBtn.click();
+        } else {
+          dealNextHand();
+        }
       } else if (completedSteps.length === 2) {
         if (e.key === 'ArrowLeft' || key === '1') {
           e.preventDefault();
